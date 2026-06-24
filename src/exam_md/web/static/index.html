@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>试卷图片转 Markdown</title>
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <main class="shell">
+    <header class="hero">
+      <h1>试卷图片转 Markdown</h1>
+      <p class="subtitle">本地解析 · 表格与公式 · 供大模型批改</p>
+    </header>
+
+    <section class="glass card uploader" id="uploader">
+      <input type="file" id="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
+      <label class="dropzone" id="dropzone" for="file" tabindex="0">
+        <span class="dz-icon" aria-hidden="true">＋</span>
+        <span class="dz-title">点击或拖拽试卷图片到此</span>
+        <span class="dz-hint" id="hint">支持 JPG / PNG</span>
+      </label>
+      <button class="btn primary" id="submit" disabled>开始解析</button>
+    </section>
+
+    <section class="glass card progress hidden" id="progress">
+      <div class="stage-row">
+        <span class="stage-label" id="stage">排队中</span>
+        <span class="stage-percent" id="percent">0%</span>
+      </div>
+      <div class="bar"><div class="bar-fill" id="bar"></div></div>
+      <button class="btn ghost" id="cancel">取消</button>
+    </section>
+
+    <section class="glass card result hidden" id="result">
+      <div class="result-head">
+        <h2>解析结果</h2>
+        <a class="btn primary" id="download" download>下载 .md</a>
+      </div>
+      <article class="markdown-body" id="preview"></article>
+    </section>
+
+    <p class="toast hidden" id="toast" role="alert"></p>
+  </main>
+
+  <script src="/vendor/katex/katex.min.js"></script>
+  <script src="/vendor/markdown-it.min.js"></script>
+  <script src="/vendor/markdown-it-texmath.js"></script>
+  <script src="/vendor/purify.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

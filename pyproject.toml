@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "exam-md"
+description = "本地 PP-StructureV3 试卷图片转 Markdown 工具"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["version"]
+# 仅纯 PyPI 依赖；paddlepaddle / paddleocr 经专用源在镜像内单独安装（见 Dockerfile / VERSIONS.md）。
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "python-multipart>=0.0.9",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+exam-md = "exam_md.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# 打包静态前端资源（html/css/js + vendored 库与 KaTeX 字体），否则 pip 安装后 / 返回 404。
+[tool.setuptools.package-data]
+exam_md = ["web/static/**/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "exam_md.__version__" }
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,22 @@
+services:
+  exam-md:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: exam-md:latest
+    platform: linux/amd64
+    # 仅发布到宿主回环地址，禁止非本机访问。
+    ports:
+      - "127.0.0.1:${EXAM_MD_PORT:-8000}:8000"
+    volumes:
+      - paddlex-cache:/root/.paddlex   # 模型缓存（避免重复下载）
+      - tasks-data:/data/tasks         # 任务工作区
+    environment:
+      EXAM_MD_HOST: "0.0.0.0"
+      EXAM_MD_PORT: "8000"
+      EXAM_MD_MAX_UPLOAD_MB: "${EXAM_MD_MAX_UPLOAD_MB:-20}"
+    restart: unless-stopped
+
+volumes:
+  paddlex-cache:
+  tasks-data:

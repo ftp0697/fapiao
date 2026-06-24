@@ -1,1 +1,17 @@
 .ace-tool/
+.antigravitycli/
+.claude/
+.spec-workflow/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Runtime task workspace
+/data/tasks/

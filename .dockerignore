@@ -1,0 +1,13 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ace-tool
+.antigravitycli
+.claude
+.spec-workflow
+openspec
+tests
+VERSIONS.md
