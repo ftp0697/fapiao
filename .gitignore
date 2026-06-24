@@ -16,3 +16,9 @@ dist/
 
 # Runtime task workspace
 /data/tasks/
+
+# Local artifacts / experiment outputs (not for version control)
+.ccg/
+vl_out/
+1.jpg
+1.result*.md
