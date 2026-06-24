@@ -6,13 +6,15 @@ FROM --platform=linux/amd64 python:3.11-slim AS runtime
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
+    PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
     EXAM_MD_HOST=0.0.0.0 \
     EXAM_MD_PORT=8000 \
     EXAM_MD_WORKDIR=/data/tasks \
     EXAM_MD_MODEL_CACHE=/root/.paddlex
 
-# paddle / opencv 运行所需系统库。
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# paddle / opencv 运行所需系统库。apt 走清华镜像源加速（Debian trixie deb822 格式）。
+RUN sed -i 's@deb.debian.org@mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends \
         libgomp1 libglib2.0-0 libgl1 \
     && rm -rf /var/lib/apt/lists/*
 
