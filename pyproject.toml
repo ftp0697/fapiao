@@ -11,6 +11,7 @@ dynamic = ["version"]
 # 仅纯 PyPI 依赖；paddlepaddle / paddleocr 经专用源在镜像内单独安装（见 Dockerfile / VERSIONS.md）。
 dependencies = [
     "fastapi>=0.115,<1",
+    "httpx>=0.27",
     "uvicorn[standard]>=0.30,<1",
     "python-multipart>=0.0.9",
     "pillow>=10",
@@ -20,7 +21,6 @@ dependencies = [
 dev = [
     "pytest>=8",
     "hypothesis>=6",
-    "httpx>=0.27",
 ]
 
 [project.scripts]

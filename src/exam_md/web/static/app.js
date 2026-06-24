@@ -9,6 +9,10 @@
     uploader: $("uploader"), progress: $("progress"), result: $("result"),
     stage: $("stage"), percent: $("percent"), bar: $("bar"), cancel: $("cancel"),
     preview: $("preview"), download: $("download"), toast: $("toast"),
+    grade: $("grade"), grading: $("grading"),
+    settingsToggle: $("settings-toggle"), settings: $("settings"),
+    llmBaseUrl: $("llm-base-url"), llmApiKey: $("llm-api-key"), llmModel: $("llm-model"),
+    fetchModels: $("fetch-models"), modelList: $("model-list"),
   };
 
   const STAGE_TEXT = {
@@ -34,6 +38,7 @@
   let selected = null;
   let polling = false;
   let pollTimer = null;
+  let currentTaskId = null;
 
   function toast(message) {
     els.toast.textContent = message;
@@ -72,6 +77,7 @@
 
   els.submit.addEventListener("click", submit);
   els.cancel.addEventListener("click", reset);
+  els.grade.addEventListener("click", () => grade(currentTaskId));
 
   async function submit() {
     if (!selected) return;
@@ -146,7 +152,61 @@
     const html = md.render(result.markdown || "", { taskId });
     els.preview.innerHTML = window.DOMPurify.sanitize(html);
     els.download.href = `/api/tasks/${taskId}/download`;
+    currentTaskId = taskId;
+    els.grading.innerHTML = "";
+    els.grading.classList.add("hidden");
+    els.grade.disabled = false;
+    els.grade.textContent = "AI 批改";
     show("result");
+  }
+
+  // 点击批改：POST SSE，按空行切分事件，累加 delta 并实时渲染（[DONE] 收尾）。
+  async function grade(taskId) {
+    if (!taskId) return;
+    els.grade.disabled = true;
+    els.grade.textContent = "批改中…";
+    els.grading.classList.remove("hidden");
+    els.grading.innerHTML = "";
+    let buffer = "";
+    try {
+      const resp = await fetch(`/api/tasks/${taskId}/grade`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(llmConfig()),
+      });
+      if (!resp.ok) {
+        const e = await resp.json().catch(() => ({}));
+        throw new Error((e.error && e.error.message) || "批改失败");
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let sse = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sse += decoder.decode(value, { stream: true });
+        const parts = sse.split("\n\n");
+        sse = parts.pop();
+        for (const part of parts) {
+          const t = part.trim();
+          if (!t.startsWith("data:")) continue;
+          const data = t.slice(5).trim();
+          if (data === "[DONE]") continue;
+          let obj;
+          try { obj = JSON.parse(data); } catch { continue; }
+          if (obj.error) { toast(obj.error); continue; }
+          if (obj.delta) {
+            buffer += obj.delta;
+            els.grading.innerHTML = window.DOMPurify.sanitize(md.render(buffer, { taskId }));
+          }
+        }
+      }
+    } catch (err) {
+      toast(err.message || "批改失败");
+    } finally {
+      els.grade.disabled = false;
+      els.grade.textContent = "AI 批改";
+    }
   }
 
   function reset() {
@@ -156,6 +216,67 @@
     els.file.value = "";
     els.hint.textContent = "支持 JPG / PNG";
     els.submit.disabled = true;
+    currentTaskId = null;
+    els.grading.innerHTML = "";
+    els.grading.classList.add("hidden");
+    els.grade.textContent = "AI 批改";
     show("uploader");
   }
+
+  // LLM 配置经 localStorage 持久化（BYOK）；随批改请求发送，后端空值回退环境变量。
+  const LLM_KEY = "exam_md_llm";
+
+  function loadLlm() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(LLM_KEY) || "{}"); } catch { saved = {}; }
+    els.llmBaseUrl.value = saved.base_url || "";
+    els.llmApiKey.value = saved.api_key || "";
+    els.llmModel.value = saved.model || "";
+  }
+
+  function llmConfig() {
+    return {
+      base_url: els.llmBaseUrl.value.trim(),
+      api_key: els.llmApiKey.value.trim(),
+      model: els.llmModel.value.trim(),
+    };
+  }
+
+  function saveLlm() {
+    localStorage.setItem(LLM_KEY, JSON.stringify(llmConfig()));
+  }
+
+  // 获取模型：经后端代理 OpenAI 兼容 /models，填充 datalist 供下拉选择（仍可手填）。
+  async function fetchModels() {
+    const { base_url, api_key } = llmConfig();
+    if (!base_url) { toast("请先填写 API 地址"); return; }
+    els.fetchModels.disabled = true;
+    els.fetchModels.textContent = "获取中…";
+    try {
+      const resp = await fetch("/api/llm/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ base_url, api_key }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error((data.error && data.error.message) || "获取模型失败");
+      els.modelList.innerHTML = "";
+      (data.models || []).forEach((id) => {
+        const opt = document.createElement("option");
+        opt.value = id;
+        els.modelList.appendChild(opt);
+      });
+      toast((data.models || []).length ? "" : "未获取到模型");
+    } catch (err) {
+      toast(err.message || "获取模型失败");
+    } finally {
+      els.fetchModels.disabled = false;
+      els.fetchModels.textContent = "获取";
+    }
+  }
+
+  els.settingsToggle.addEventListener("click", () => els.settings.classList.toggle("hidden"));
+  els.fetchModels.addEventListener("click", fetchModels);
+  [els.llmBaseUrl, els.llmApiKey, els.llmModel].forEach((el) => el.addEventListener("input", saveLlm));
+  loadLlm();
 })();

@@ -38,9 +38,29 @@
     <section class="glass card result hidden" id="result">
       <div class="result-head">
         <h2>解析结果</h2>
-        <a class="btn primary" id="download" download>下载 .md</a>
+        <div class="result-actions">
+          <button class="btn ghost" id="settings-toggle">⚙ 设置</button>
+          <button class="btn ghost" id="grade">AI 批改</button>
+          <a class="btn primary" id="download" download>下载 .md</a>
+        </div>
+      </div>
+      <div class="settings hidden" id="settings">
+        <label class="field">API 地址
+          <input id="llm-base-url" type="text" placeholder="OpenAI 兼容地址，以 /v1 结尾" autocomplete="off" />
+        </label>
+        <label class="field">API Key
+          <input id="llm-api-key" type="password" placeholder="sk-..." autocomplete="off" />
+        </label>
+        <label class="field">模型
+          <span class="model-row">
+            <input id="llm-model" type="text" list="model-list" placeholder="deepseek-chat" autocomplete="off" />
+            <button class="btn ghost" id="fetch-models" type="button">获取</button>
+          </span>
+          <datalist id="model-list"></datalist>
+        </label>
       </div>
       <article class="markdown-body" id="preview"></article>
+      <article class="markdown-body grading hidden" id="grading"></article>
     </section>
 
     <p class="toast hidden" id="toast" role="alert"></p>

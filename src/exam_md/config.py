@@ -34,6 +34,10 @@ class Config:
     max_upload_mb: int = 20
     workdir: Path = Path("/data/tasks")
     model_cache_dir: Path = Path("/root/.paddlex")
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_timeout: int = 60
 
     @property
     def max_upload_bytes(self) -> int:
@@ -47,4 +51,8 @@ class Config:
             max_upload_mb=_env_int("EXAM_MD_MAX_UPLOAD_MB", 20),
             workdir=_env_path("EXAM_MD_WORKDIR", Path("/data/tasks")),
             model_cache_dir=_env_path("EXAM_MD_MODEL_CACHE", Path("/root/.paddlex")),
+            llm_base_url=os.getenv("EXAM_MD_LLM_BASE_URL", ""),
+            llm_api_key=os.getenv("EXAM_MD_LLM_API_KEY", ""),
+            llm_model=os.getenv("EXAM_MD_LLM_MODEL", ""),
+            llm_timeout=_env_int("EXAM_MD_LLM_TIMEOUT", 60),
         )

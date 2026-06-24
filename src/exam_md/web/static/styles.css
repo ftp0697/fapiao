@@ -123,6 +123,19 @@ body {
 
 .result-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .result-head h2 { margin: 0; font-size: 20px; }
+.result-actions { display: flex; gap: 10px; align-items: center; }
+
+/* 批改区：与预览同款卡片，顶部细线分隔，留白区分 AI 输出。 */
+.grading { margin-top: 16px; padding-top: 18px; border-top: 1px solid rgba(0, 0, 0, 0.08); }
+
+/* LLM 配置面板：网页内填写，localStorage 持久化。 */
+.settings { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.5); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-dim); }
+.field input { padding: 9px 12px; border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 10px; font-size: 14px; background: #fff; color: var(--text); }
+.field input:focus { outline: none; border-color: var(--accent); }
+.model-row { display: flex; gap: 8px; }
+.model-row input { flex: 1; }
+.model-row .btn { padding: 9px 16px; font-size: 14px; white-space: nowrap; }
 
 .markdown-body {
   background: rgba(255, 255, 255, 0.7);

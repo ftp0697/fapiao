@@ -6,17 +6,26 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi import Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from exam_md.config import SUPPORTED_EXTENSIONS
+from exam_md.grading import GradingError, list_models, stream_grade
 from exam_md.models.init import check_ready
 from exam_md.tasks.orchestrator import ConcurrencyError
 from exam_md.upload.validate import UploadError, validate_upload
 
-_STATUS_CODE = {400: "bad_request", 409: "conflict", 413: "payload_too_large", 415: "unsupported_media_type"}
+_STATUS_CODE = {
+    400: "bad_request",
+    409: "conflict",
+    413: "payload_too_large",
+    415: "unsupported_media_type",
+    502: "bad_gateway",
+    503: "service_unavailable",
+}
 
 
 def safe_asset_target(workdir: Path, task_id: str, relpath: str) -> Path | None:
@@ -115,6 +124,57 @@ def register(app) -> None:
         if not path.is_file():
             return _error(404, "结果文件不存在")
         return FileResponse(path, media_type="text/markdown; charset=utf-8", filename="result.md")
+
+    @app.post("/api/tasks/{task_id}/grade")
+    async def task_grade(request: Request, task_id: str):
+        cfg = request.app.state.cfg
+        task = request.app.state.orch.get(task_id)
+        if task is None:
+            return _error(404, "任务不存在")
+        if task.status != "succeeded":
+            return _error(409, "任务尚未成功完成，无法批改")
+        try:
+            body = await request.json()
+        except Exception:  # 空体或非 JSON：全部回退环境变量
+            body = {}
+        base_url = (body.get("base_url") or cfg.llm_base_url).strip()
+        api_key = (body.get("api_key") or cfg.llm_api_key).strip()
+        model = (body.get("model") or cfg.llm_model).strip()
+        if not (base_url and model):
+            return _error(503, "未配置批改大模型，请在设置中填写 API 地址与模型名")
+        path = cfg.workdir / task_id / "output.md"
+        if not path.is_file():
+            return _error(404, "结果文件不存在")
+        markdown_text = path.read_text(encoding="utf-8")
+
+        async def event_stream():
+            try:
+                async for delta in stream_grade(
+                    markdown_text, base_url=base_url, api_key=api_key, model=model, timeout=cfg.llm_timeout
+                ):
+                    yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
+            except GradingError as exc:
+                yield f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+    @app.post("/api/llm/models")
+    async def llm_models(request: Request):
+        cfg = request.app.state.cfg
+        try:
+            body = await request.json()
+        except Exception:  # 空体或非 JSON：回退环境变量
+            body = {}
+        base_url = (body.get("base_url") or cfg.llm_base_url).strip()
+        api_key = (body.get("api_key") or cfg.llm_api_key).strip()
+        if not base_url:
+            return _error(503, "请先填写 API 地址")
+        try:
+            models = await list_models(base_url=base_url, api_key=api_key, timeout=cfg.llm_timeout)
+        except GradingError as exc:
+            return _error(502, str(exc))
+        return {"models": models}
 
     @app.get("/api/tasks/{task_id}/assets/{relpath:path}")
     async def task_asset(request: Request, task_id: str, relpath: str):
