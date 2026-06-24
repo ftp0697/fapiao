@@ -2,6 +2,7 @@
 .antigravitycli/
 .claude/
 .spec-workflow/
+.context/
 
 # Python
 __pycache__/
