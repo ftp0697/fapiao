@@ -13,12 +13,23 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
+from starlette.types import Scope
 
 from exam_md.config import Config
 from exam_md.tasks.orchestrator import Orchestrator
 from exam_md.web import routes
 
 _STATIC_DIR = Path(__file__).parent / "static"
+
+
+class _RevalidatingStatic(StaticFiles):
+    """前端资源始终携带 no-cache：保留 etag 协商（命中即 304），杜绝浏览器用旧 app.js。"""
+
+    def file_response(self, full_path, stat_result, scope: Scope, status_code: int = 200) -> Response:
+        resp = super().file_response(full_path, stat_result, scope, status_code)
+        resp.headers["cache-control"] = "no-cache"
+        return resp
 
 
 def create_app(
@@ -32,7 +43,7 @@ def create_app(
     app.state.orch = orchestrator or _build_production_orchestrator(cfg)
     routes.register(app)
     if _STATIC_DIR.is_dir():
-        app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")
+        app.mount("/", _RevalidatingStatic(directory=str(_STATIC_DIR), html=True), name="static")
     return app
 
 
