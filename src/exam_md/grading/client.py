@@ -22,6 +22,19 @@ class GradingError(Exception):
     """批改失败，携带中文诊断消息。"""
 
 
+def _explain_upstream_error(body: str) -> str:
+    """从上游响应体提取可读错误消息（OpenAI 兼容 {"error":{"message"}}）；非 JSON 回退原文。"""
+    try:
+        err = json.loads(body).get("error")
+    except (json.JSONDecodeError, AttributeError):
+        return body.strip()[:200]
+    if isinstance(err, dict) and err.get("message"):
+        return str(err["message"])[:200]
+    if isinstance(err, str):
+        return err[:200]
+    return body.strip()[:200]
+
+
 async def stream_grade(
     markdown_text: str, *, base_url: str, api_key: str, model: str, timeout: int = 60
 ) -> AsyncIterator[str]:
@@ -34,7 +47,7 @@ async def stream_grade(
             async with client.stream("POST", url, headers=headers, json=payload) as resp:
                 if resp.status_code >= 400:
                     body = (await resp.aread()).decode("utf-8", "ignore")
-                    raise GradingError(f"批改服务返回错误 {resp.status_code}：{body[:200]}")
+                    raise GradingError(f"批改服务暂不可用（{resp.status_code}）：{_explain_upstream_error(body)}")
                 async for line in resp.aiter_lines():
                     line = line.strip()
                     if not line.startswith("data:"):
@@ -61,7 +74,7 @@ async def list_models(*, base_url: str, api_key: str, timeout: int = 60) -> list
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code >= 400:
-                raise GradingError(f"获取模型列表失败 {resp.status_code}：{resp.text[:200]}")
+                raise GradingError(f"获取模型列表失败（{resp.status_code}）：{_explain_upstream_error(resp.text)}")
             data = resp.json()
     except httpx.HTTPError as exc:
         raise GradingError(f"获取模型列表连接失败：{exc}") from exc

@@ -179,3 +179,33 @@ def test_models_send_user_agent(monkeypatch: pytest.MonkeyPatch) -> None:
     models = asyncio.run(grading_client.list_models(base_url="http://x/v1", api_key="k"))
     assert models == ["gpt-x"]
     assert seen["ua"] == "claude-cli/2.1.185 (external, cli)"
+
+
+def test_grade_upstream_error_friendly(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    import httpx
+
+    from exam_md.grading import GradingError
+    from exam_md.grading import client as grading_client
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"error": {"message": "No available accounts", "type": "api_error"}})
+
+    real_async_client = httpx.AsyncClient
+
+    def fake_client(*args, **kwargs):
+        return real_async_client(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(grading_client.httpx, "AsyncClient", fake_client)
+
+    async def drain():
+        async for _ in grading_client.stream_grade("md", base_url="http://x/v1", api_key="k", model="m"):
+            pass
+
+    with pytest.raises(GradingError) as exc_info:
+        asyncio.run(drain())
+    msg = str(exc_info.value)
+    assert "503" in msg
+    assert "No available accounts" in msg
+    assert "{" not in msg  # 不再透传原始 JSON
